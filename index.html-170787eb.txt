@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f4e79"><link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADJ0lEQVR4nO3c0W0TURBAUQfRR6gI6oEC6IeOKIWPSFGECLZygZmHz2kgm9Hd8ds49sPjx88XeKt30xfA2QREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIjk/fQFXPH929fpS5j34dOX6Ut41cPOr/nVzS8tLGldQNK5alVGu85A6rnFqilt2UCrhnKKDatoxQZSz9tsmNt8QBumcK7x6Q0HNP77/wdmZzi/gTja5CH6xltnw1Fx0PIpjQV0y1zuPJ2X1o5r70uYel5aO42ZgK7eT2vnNejqTEZO0xs3kHpes3Ay6wJaOKNVts1nICB/+/l7/v1sd22gbbfXTqumtCsgjiMgEgGRCIhEQCQCIhEQiYBIBEQiIJLtH21+6a7eRFv1fsVv2EAkAiIREImASAREctJT2CkPJnfFBiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkZz0sR5frrCQDUQiIBIBkQiIREAkJz2FnfJgcldsIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQyUkf6/HlCgvZQCQCIhEQiYBIBERy0lPYKQ8md8UGIhEQiYBIBEQiIBIBkQiIREAkAiLZFdBd/cfPm62a0kBA3pH4e/79bHdtoMuy22uhbfNZF9Bl34z2WDiZmYCubtqFkxp3dSYjZ4ONG+iJhl5aO42Hx4+fp372jUO580P38ilNBnRZfGOdZfAe2/sSxhGGA7rzl6c/YnaG8xtIQ8X49OYDuiyYwqE2zG34EP0TZ+obbUjnyYoN9GzPXDZbNaVdG+iZVfRLq9J5sjSgZ0q6rOzm2faAWG7XGYjjCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiL5AU7JhAaD8jSDAAAAAElFTkSuQmCC"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes"><title>متابعة تشغيل الماكينة</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Tahoma,Arial,sans-serif;background:#f3f5f8;color:#1b1b1b}
+header{background:#1f4e79;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0}main{padding:12px;max-width:720px;margin:auto;padding-bottom:90px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ccd;display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:14px;color:#456}nav button.on{color:#1f4e79;font-weight:700;border-top:3px solid #1f4e79}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
+label{display:block;font-size:13px;color:#456;margin:10px 0 3px}
+input,select,textarea{width:100%;padding:10px;font-size:16px;border:1px solid #bcc;border-radius:8px;background:#fff;font-family:inherit}
+textarea{min-height:70px}
+button.b{background:#1f4e79;color:#fff;border:0;border-radius:8px;padding:11px 16px;font-size:15px;margin:4px 0 4px 6px;font-family:inherit}
+button.g{background:#e6ebf1;color:#1f4e79}button.r{background:#b3261e}
+.row{display:flex;gap:8px}.row>*{flex:1}.small{font-size:12px;color:#678}
+.item{display:flex;justify-content:space-between;gap:8px}.item b{color:#1f4e79}
+#lock{position:fixed;inset:0;background:#1f4e79;color:#fff;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+#lock input{max-width:240px;text-align:center;font-size:24px;letter-spacing:8px}
+#lock .err{color:#ffb4ab;min-height:22px}
+.hide{display:none!important}
+</style></head><body>
+<div id="lock" class="hide"></div>
+<header><h1 id="ttl">متابعة تشغيل الماكينة</h1><button class="b g" id="lockbtn" style="margin:0">قفل</button></header>
+<main id="main"></main>
+<nav id="nav"></nav>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const DEV=(()=>{let d=localStorage.getItem('dev');if(!d){d=uid();localStorage.setItem('dev',d)}return d})();
+// ---------- IndexedDB ----------
+let db;
+function open(){return new Promise((res,rej)=>{const r=indexedDB.open('machineapp',1);
+ r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('records',{keyPath:'id'});d.createObjectStore('meta',{keyPath:'k'})};
+ r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
+const tx=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const pr=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const allRecs=()=>pr(tx('records').getAll());
+const putRec=r=>pr(tx('records','readwrite').put(r));
+const getMeta=async k=>{const x=await pr(tx('meta').get(k));return x?x.v:undefined};
+const setMeta=(k,v)=>pr(tx('meta','readwrite').put({k,v}));
+// ---------- state ----------
+let fields=[],shifts=[],machines=[],view='new',editing=null;
+async function load(){fields=(await getMeta('fields'))||[];shifts=(await getMeta('shifts'))||[];machines=(await getMeta('machines'))||[]}
+// ---------- PIN ----------
+async function hash(p,salt){const b=new TextEncoder().encode(salt+':'+p);const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function showLock(){
+ const lk=$('#lock');lk.classList.remove('hide');const st=await getMeta('pin');
+ if(!st){lk.innerHTML=`<h2>اختار رقم PIN</h2><p>الرقم ده هيتطلب كل ما تفتح التطبيق.</p><input id="p1" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><input id="p2" type="password" inputmode="numeric" placeholder="أعد كتابته" autocomplete="off" style="margin-top:8px"><div class="err" id="er"></div><button class="b g" id="ok">حفظ</button><button class="b g" id="skip">بدون PIN</button>`;
+  $('#ok').onclick=async()=>{const a=$('#p1').value,b=$('#p2').value;if(a.length<4){$('#er').textContent='4 أرقام على الأقل';return}if(a!==b){$('#er').textContent='الرقمين مش متطابقين';return}
+   const salt=uid();await setMeta('pin',{salt,h:await hash(a,salt)});lk.classList.add('hide')};
+  $('#skip').onclick=async()=>{await setMeta('pin',{none:true});lk.classList.add('hide')};
+ }else if(st.none){lk.classList.add('hide')}
+ else{lk.innerHTML=`<h2>أدخل الـ PIN</h2><input id="p1" type="password" inputmode="numeric" autocomplete="off"><div class="err" id="er"></div><button class="b g" id="ok">فتح</button>`;
+  const go=async()=>{if(await hash($('#p1').value,st.salt)===st.h){lk.classList.add('hide')}else{$('#er').textContent='PIN غلط';$('#p1').value=''}};
+  $('#ok').onclick=go;$('#p1').onkeydown=e=>{if(e.key==='Enter')go()};$('#p1').focus()}
+}
+// ---------- helpers ----------
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayName=s=>{if(!s)return'';const d=new Date(s+'T12:00:00');return d.toLocaleDateString('ar-EG',{weekday:'long'})};
+function combo(id,val,list,ph){return `<input id="${id}" list="${id}-l" value="${esc(val)}" placeholder="${ph}"><datalist id="${id}-l">${list.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`}
+function fieldInput(f,v){const id='f_'+f.id;
+ if(f.type==='note')return `<textarea id="${id}">${esc(v)}</textarea>`;
+ return `<input id="${id}" type="${f.type==='number'?'number':'text'}" ${f.type==='number'?'step="any" inputmode="decimal"':''} value="${esc(v)}">`}
+function toast(m){alert(m)}
+// ---------- views ----------
+async function render(){
+ $('#nav').innerHTML=[['new','تسجيل جديد'],['list','السجلات'],['fields','الحقول'],['data','تصدير / استيراد']].map(([k,t])=>`<button data-v="${k}" class="${view===k?'on':''}">${t}</button>`).join('');
+ $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{view=b.dataset.v;if(view==='new')editing=null;render()});
+ const m=$('#main');
+ if(view==='new')return renderForm(m);
+ if(view==='list')return renderList(m);
+ if(view==='fields')return renderFields(m);
+ return renderData(m);
+}
+function renderForm(m){
+ const r=editing||{id:uid(),date:today(),shift:'',machine:'',values:{}};
+ m.innerHTML=`<div class="card"><b>${editing?'تعديل سجل':'تسجيل جديد'}</b>
+ <div class="row"><div><label>التاريخ</label><input id="date" type="date" value="${esc(r.date)}"></div><div><label>اليوم</label><input id="day" readonly value="${esc(dayName(r.date))}"></div></div>
+ <label>الوردية</label>${combo('shift',r.shift,shifts,'مثلاً: صباحي')}
+ <label>الماكينة</label>${combo('machine',r.machine,machines,'اسم/رقم الماكينة')}
+ ${fields.map(f=>`<label>${esc(f.name)}</label>${fieldInput(f,r.values[f.id])}`).join('')}
+ ${fields.length?'':'<p class="small">مفيش حقول إضافية. من تبويب "الحقول" تقدر تضيف الحقول اللي تحتاجها (lot، كمية، ملاحظات...).</p>'}
+ <button class="b" id="save">حفظ</button>${editing?'<button class="b g" id="cancel">إلغاء</button>':''}</div>`;
+ $('#date').onchange=()=>$('#day').value=dayName($('#date').value);
+ if(editing)$('#cancel').onclick=()=>{editing=null;view='list';render()};
+ $('#save').onclick=async()=>{
+  const rec={id:r.id,date:$('#date').value,day:dayName($('#date').value),shift:$('#shift').value.trim(),machine:$('#machine').value.trim(),values:{},updatedAt:Date.now(),device:r.device||DEV};
+  if(!rec.date||!rec.shift||!rec.machine){toast('التاريخ والوردية والماكينة مطلوبين');return}
+  fields.forEach(f=>rec.values[f.id]=$('#f_'+f.id).value);
+  if(rec.shift&&!shifts.includes(rec.shift)){shifts.push(rec.shift);await setMeta('shifts',shifts)}
+  if(rec.machine&&!machines.includes(rec.machine)){machines.push(rec.machine);await setMeta('machines',machines)}
+  await putRec(rec);editing=null;view='list';render()};
+}
+async function renderList(m){
+ const recs=(await allRecs()).filter(r=>!r.deleted).sort((a,b)=>(b.date+b.updatedAt).localeCompare(a.date+a.updatedAt));
+ m.innerHTML=`<input id="q" placeholder="بحث..." style="margin-bottom:10px"><div id="ls"></div><p class="small">عدد السجلات: ${recs.length}</p>`;
+ const draw=()=>{const q=$('#q').value.trim().toLowerCase();
+  const rows=recs.filter(r=>!q||JSON.stringify(r).toLowerCase().includes(q));
+  $('#ls').innerHTML=rows.map(r=>`<div class="card item" data-id="${r.id}"><div><b>${esc(r.date)} - ${esc(dayName(r.date))}</b><br>${esc(r.shift)} | ${esc(r.machine)}<br><span class="small">${fields.map(f=>r.values[f.id]?esc(f.name)+': '+esc(String(r.values[f.id]).slice(0,60)):'').filter(Boolean).join(' · ')}</span></div><div><button class="b g" data-e="${r.id}">تعديل</button><button class="b r" data-d="${r.id}">حذف</button></div></div>`).join('')||'<p class="small">لا توجد سجلات.</p>';
+  $('#ls').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{editing=recs.find(x=>x.id===b.dataset.e);view='new';render()});
+  $('#ls').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!confirm('حذف السجل؟'))return;const r=recs.find(x=>x.id===b.dataset.d);await putRec({id:r.id,deleted:true,updatedAt:Date.now(),date:r.date,values:{}});render()})};
+ $('#q').oninput=draw;draw();
+}
+function renderFields(m){
+ m.innerHTML=`<div class="card"><b>الحقول الإضافية</b><p class="small">التاريخ واليوم والوردية والماكينة ثابتين. هنا تضيف أي حقول تانية.</p>
+ ${fields.map((f,i)=>`<div class="item" style="margin:6px 0"><span>${esc(f.name)} <span class="small">(${{text:'نص',number:'رقم',note:'ملاحظة طويلة'}[f.type]})</span></span><button class="b r" data-x="${i}">حذف</button></div>`).join('')||'<p class="small">لا توجد حقول.</p>'}
+ <label>اسم حقل جديد</label><input id="fn"><label>النوع</label><select id="ft"><option value="text">نص</option><option value="number">رقم</option><option value="note">ملاحظة طويلة</option></select>
+ <button class="b" id="add">إضافة الحقل</button></div>
+ <div class="card"><b>قوائم الوردية والماكينة</b><p class="small">بتتحفظ تلقائي مع كل تسجيل. عدّل أو احذف من هنا (مفصولة بسطر).</p>
+ <label>الورديات</label><textarea id="sl">${esc(shifts.join('\n'))}</textarea><label>الماكينات</label><textarea id="ml">${esc(machines.join('\n'))}</textarea><button class="b" id="sv">حفظ القوائم</button></div>`;
+ $('#add').onclick=async()=>{const n=$('#fn').value.trim();if(!n)return;fields.push({id:uid(),name:n,type:$('#ft').value});await setMeta('fields',fields);render()};
+ m.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(!confirm('حذف الحقل من الشاشة؟ (البيانات القديمة تفضل محفوظة)'))return;fields.splice(+b.dataset.x,1);await setMeta('fields',fields);render()});
+ $('#sv').onclick=async()=>{shifts=$('#sl').value.split('\n').map(s=>s.trim()).filter(Boolean);machines=$('#ml').value.split('\n').map(s=>s.trim()).filter(Boolean);await setMeta('shifts',shifts);await setMeta('machines',machines);toast('تم الحفظ')};
+}
+function renderData(m){
+ m.innerHTML=`<div class="card"><b>تصدير</b><p class="small">ملف واحد بسجلات الجهاز، ابعته بأي وسيلة. الملف غير مشفر.</p>
+ <button class="b" id="ex">تصدير وإرسال</button></div>
+ <div class="card"><b>استيراد</b><p class="small">اختار ملف جاي من جهاز تاني. السجلات بتتضاف وتتحدث من غير تكرار.</p>
+ <input type="file" id="im" accept=".json,application/json"></div>
+ <div class="card"><b>تقارير (كل السجلات)</b><div class="row"><div><label>من</label><input type="date" id="rf"></div><div><label>إلى</label><input type="date" id="rt"></div></div>
+ <button class="b" id="rx">Excel</button><button class="b" id="rw">Word</button><button class="b" id="rp">PDF</button></div>
+ <div class="card"><b>PIN</b><br><button class="b g" id="chpin">تغيير / إزالة الـ PIN</button></div>
+ <p class="small">نصيحة: صدّر نسخة احتياطية بشكل منتظم، لأن المتصفح ممكن يمسح بيانات التطبيق لو اتساب فترة طويلة.</p>`;
+ $('#ex').onclick=doExport;$('#im').onchange=doImport;
+ $('#rx').onclick=()=>report('xls');$('#rw').onclick=()=>report('doc');$('#rp').onclick=()=>report('pdf');
+ $('#chpin').onclick=async()=>{await setMeta('pin',undefined);await pr(tx('meta','readwrite').delete('pin'));showLock()};
+}
+// ---------- export / import ----------
+async function doExport(){
+ const recs=await allRecs();
+ const payload={app:'machine-run-tracker',version:1,exportedAt:new Date().toISOString(),device:DEV,fields,records:recs};
+ const name='machine-data-'+today()+'-'+DEV.slice(-4)+'.json';
+ const file=new File([JSON.stringify(payload)],name,{type:'application/json'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}
+ download(file,name);
+}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+async function doImport(e){
+ const f=e.target.files[0];if(!f)return;
+ try{const p=JSON.parse(await f.text());
+  if(p.app!=='machine-run-tracker'||!Array.isArray(p.records))throw 0;
+  let added=0,updated=0,same=0;
+  const ex=new Map((await allRecs()).map(r=>[r.id,r]));
+  for(const r of p.records){const o=ex.get(r.id);
+   if(!o){await putRec(r);added++}else if((r.updatedAt||0)>(o.updatedAt||0)){await putRec(r);updated++}else same++;
+   if(!r.deleted){if(r.shift&&!shifts.includes(r.shift))shifts.push(r.shift);if(r.machine&&!machines.includes(r.machine))machines.push(r.machine)}}
+  for(const fl of (p.fields||[]))if(!fields.some(x=>x.id===fl.id))fields.push(fl);
+  await setMeta('fields',fields);await setMeta('shifts',shifts);await setMeta('machines',machines);
+  toast(`تم الاستيراد: ${added} جديد، ${updated} متحدث، ${same} موجود مسبقاً`);view='list';render();
+ }catch(err){toast('الملف غير صالح')}
+ e.target.value='';
+}
+// ---------- reports ----------
+async function report(kind){
+ const a=$('#rf').value,b=$('#rt').value;
+ const recs=(await allRecs()).filter(r=>!r.deleted&&(!a||r.date>=a)&&(!b||r.date<=b)).sort((x,y)=>x.date.localeCompare(y.date));
+ if(!recs.length){toast('لا توجد سجلات في الفترة');return}
+ const head=['التاريخ','اليوم','الوردية','الماكينة',...fields.map(f=>f.name)];
+ const rows=recs.map(r=>[r.date,dayName(r.date),r.shift,r.machine,...fields.map(f=>r.values[f.id]||'')]);
+ const table=`<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><tr>${head.map(h=>`<th style="background:#1f4e79;color:#fff">${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+ const title='تقرير تشغيل الماكينة'+(a||b?` (${a||'...'} إلى ${b||'...'})`:'');
+ const html=`<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,Tahoma;direction:rtl}</style></head><body><h2>${esc(title)}</h2>${table}</body></html>`;
+ const nm='report-'+today();
+ if(kind==='xls')download(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),nm+'.xls');
+ else if(kind==='doc')download(new Blob(['\ufeff'+html],{type:'application/msword'}),nm+'.doc');
+ else{const w=window.open('','_blank');if(!w){toast('اسمح بالنوافذ المنبثقة');return}w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),400)}
+}
+// ---------- boot ----------
+$('#lockbtn').onclick=showLock;
+(async()=>{await open();await load();await showLock();render();
+ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+</script></body></html>
