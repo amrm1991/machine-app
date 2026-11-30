@@ -1,0 +1,44 @@
+{
+ "app": "machine-run-tracker",
+ "version": 1,
+ "_تعليمات": "عدّل القوائم تحت فقط (الحقول fields والورديات shifts والماكينات machines). لا تغيّر قيم id. كل حقل له id ثابت واسم name ونوع type: text أو number أو note أو choice. حقل choice يحتاج options. لا تسيب فاصلة زيادة في آخر عنصر.",
+ "fields": [
+  {
+   "id": "fld_lot",
+   "name": "رقم اللوت",
+   "type": "text"
+  },
+  {
+   "id": "fld_qty",
+   "name": "الكمية",
+   "type": "number"
+  },
+  {
+   "id": "fld_stop",
+   "name": "سبب التوقف",
+   "type": "choice",
+   "options": [
+    "لا يوجد",
+    "عطل",
+    "صيانة",
+    "نقص خامات",
+    "تغيير لوت"
+   ]
+  },
+  {
+   "id": "fld_notes",
+   "name": "ملاحظات",
+   "type": "note"
+  }
+ ],
+ "shifts": [
+  "الوردية الصباحية",
+  "الوردية المسائية",
+  "الوردية الليلية"
+ ],
+ "machines": [
+  "ماكينة 1",
+  "ماكينة 2"
+ ],
+ "records": []
+}
