@@ -33,7 +33,7 @@ details.g{background:#fff;border-radius:10px;margin-bottom:8px;box-shadow:0 1px 
 @media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important}body>*:not(#prev){display:none!important}#prev{position:static!important;overflow:visible!important}#prev .pbar{display:none!important}#prev .pbody{overflow:visible!important;padding:0!important}#prev .mpg+.mpg{break-before:page;page-break-before:always}#prev h3{break-after:avoid;page-break-after:avoid}#prev tr,#prev td,#prev th{break-inside:avoid;page-break-inside:avoid}@page{margin:12mm}}
 </style></head><body>
 <div id="lock" class="hide"></div>
-<header><h1 id="ttl">التقرير اليومي</h1><span id="verlb" style="font-size:11px;opacity:.85">v35</span><button class="b g" id="lockbtn" style="margin:0;margin-inline-start:auto">قفل</button></header>
+<header><h1 id="ttl">التقرير اليومي</h1><span id="verlb" style="font-size:11px;opacity:.85">v36</span><button class="b g" id="lockbtn" style="margin:0;margin-inline-start:auto">قفل</button></header>
 <main id="main"></main>
 <nav id="nav"></nav>
 <script>
@@ -426,16 +426,17 @@ function printReport(title,body){
   setTimeout(()=>fr.parentNode&&fr.remove(),120000);
   setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){fr.remove();document.title=nm;window.print()}},80)
  }catch(e){document.title=nm;window.print()}}
+let savedT=null;
 function showPreview(title,body){
  let ov=document.getElementById('prev');if(ov)ov.remove();
- const oldT=document.title;
+ if(savedT===null)savedT=document.title;
+ document.title=safeName(title);
  ov=document.createElement('div');ov.id='prev';ov.dir='rtl';
  ov.innerHTML=`<div class="pbar"><button class="b" id="pprint">طباعة / حفظ PDF</button><button class="b g" id="pclose">إغلاق</button></div><div class="pbody"><h2>${esc(title)}</h2>${body}</div>`;
  document.body.appendChild(ov);
- const close=()=>{ov.remove();document.title=oldT};
+ const close=()=>{ov.remove();if(savedT!==null){document.title=savedT;savedT=null}};
  $('#pclose').onclick=close;
  $('#pprint').onclick=()=>printReport(title,body);
- window.addEventListener('afterprint',()=>{document.title=oldT},{once:true});
  ov.scrollTop=0}
 async function report(kind){
  const L=kind==='pdf'||kind==='doc';
