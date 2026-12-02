@@ -33,7 +33,7 @@ details.g{background:#fff;border-radius:10px;margin-bottom:8px;box-shadow:0 1px 
 @media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important}body>*:not(#prev){display:none!important}#prev{position:static!important;overflow:visible!important}#prev .pbar{display:none!important}#prev .pbody{overflow:visible!important;padding:0!important}#prev .mpg+.mpg{break-before:page;page-break-before:always}#prev h3{break-after:avoid;page-break-after:avoid}#prev tr,#prev td,#prev th{break-inside:avoid;page-break-inside:avoid}@page{margin:12mm}}
 </style></head><body>
 <div id="lock" class="hide"></div>
-<header><h1 id="ttl">التقرير اليومي</h1><button class="b g" id="lockbtn" style="margin:0">قفل</button></header>
+<header><h1 id="ttl">التقرير اليومي</h1><span id="verlb" style="font-size:11px;opacity:.85">v35</span><button class="b g" id="lockbtn" style="margin:0;margin-inline-start:auto">قفل</button></header>
 <main id="main"></main>
 <nav id="nav"></nav>
 <script>
@@ -345,19 +345,87 @@ function gval(r,k){
  if(k==='dateshift')return r.date+' '+dayName(r.date)+' | وردية '+(r.shift||'-');
  if(k&&k.startsWith('f:')){const f=fields.find(x=>x.id===k.slice(2));return (f?f.name:'حقل')+': '+((r.values[k.slice(2)]||'-'))}
  return ''}
-function tbody(rows,merge,K=4,cm=[]){
+function mergeSpans(rows,merge,K=4,cm=[]){
  const n=rows.length,W=n?rows[0].length:0,span=rows.map(()=>Array(W).fill(1)),skip=rows.map(()=>Array(W).fill(false));
  const val=c=>String(c&&c.html!==undefined?c.html:c==null?'':c);
- if(merge){for(let j=0;j<K;j++){let i=0;while(i<n){let e=i+1;while(e<n){let same=true;for(let c=0;c<=j;c++)if(String(rows[e][c])!==String(rows[i][c])||String(rows[i][c])==='')same=false;if(!same)break;e++}
+ if(merge){for(let j=0;j<K;j++){let i=0;while(i<n){let e=i+1;while(e<n){let same=true;for(let c=0;c<=j;c++)if(val(rows[e][c])!==val(rows[i][c])||val(rows[i][c])==='')same=false;if(!same)break;e++}
    span[i][j]=e-i;for(let x=i+1;x<e;x++)skip[x][j]=true;i=e}}}
  for(let j=K;j<W;j++){if(!cm[j-K])continue;let i=0;while(i<n){let e=i+1;if(val(rows[i][j])!==''){while(e<n&&val(rows[e][j])===val(rows[i][j]))e++}
    span[i][j]=e-i;for(let x=i+1;x<e;x++)skip[x][j]=true;i=e}}
+ return{span,skip}}
+function tbody(rows,merge,K=4,cm=[]){
+ const{span,skip}=mergeSpans(rows,merge,K,cm);
  return rows.map((r,i)=>`<tr>${r.map((c,j)=>{if(skip[i][j])return '';const rs=span[i][j]>1?` rowspan="${span[i][j]}" style="vertical-align:middle;text-align:center"`:'';return `<td${rs}>${c&&c.html!==undefined?c.html:esc(c)}</td>`}).join('')}</tr>`).join('')}
+// ---------- Word (.docx) ----------
+function crc32(u8){let t=crc32.t;if(!t){t=crc32.t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}}
+ let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=t[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+ const enc=new TextEncoder(),parts=[],central=[];let off=0;
+ for(const f of files){const d=enc.encode(f.data),nm=enc.encode(f.name),crc=crc32(d),h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);
+  h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+  parts.push(new Uint8Array(h.buffer),nm,d);central.push({nm,crc,len:d.length,off});off+=30+nm.length+d.length}
+ const cdS=off;
+ for(const c of central){const h=new DataView(new ArrayBuffer(46));
+  h.setUint32(0,0x02014b50,true);h.setUint16(4,20,true);h.setUint16(6,20,true);h.setUint16(8,0x0800,true);
+  h.setUint32(16,c.crc,true);h.setUint32(20,c.len,true);h.setUint32(24,c.len,true);h.setUint16(28,c.nm.length,true);h.setUint32(42,c.off,true);
+  parts.push(new Uint8Array(h.buffer),c.nm);off+=46+c.nm.length}
+ const h=new DataView(new ArrayBuffer(22));
+ h.setUint32(0,0x06054b50,true);h.setUint16(8,central.length,true);h.setUint16(10,central.length,true);
+ h.setUint32(12,off-cdS,true);h.setUint32(16,cdS,true);
+ parts.push(new Uint8Array(h.buffer));
+ const out=new Uint8Array(off+22);let p=0;for(const u of parts){out.set(u,p);p+=u.length}return out}
+function buildDocx(title,groups){
+ const XE=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const R=(t,o)=>{o=o||{};return `<w:r><w:rPr>${o.b?'<w:b/><w:bCs/>':''}${o.c?`<w:color w:val="${o.c}"/>`:''}${o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:''}</w:rPr><w:t xml:space="preserve">${XE(t)}</w:t></w:r>`};
+ const P=(runs,extra)=>`<w:p><w:pPr><w:bidi/><w:jc w:val="center"/>${extra||''}</w:pPr>${runs}</w:p>`;
+ const TC=(lines,w,o)=>{o=o||{};let pr=`<w:tcW w:w="${w}" w:type="dxa"/>`;
+  if(o.sh)pr+=`<w:shd w:val="clear" w:color="auto" w:fill="${o.sh}"/>`;
+  if(o.vm)pr+=o.vm==='r'?'<w:vMerge w:val="restart"/>':'<w:vMerge/>';
+  pr+='<w:vAlign w:val="center"/>';
+  const runs=lines.map((t,i)=>R(t,{b:o.b,c:o.c})+(i<lines.length-1?'<w:r><w:br/></w:r>':'')).join('');
+  return `<w:tc><w:tcPr>${pr}</w:tcPr><w:p><w:pPr><w:bidi/><w:jc w:val="center"/></w:pPr>${runs}</w:p></w:tc>`};
+ const TBL=g=>{
+  const n=g.head.length,base=Math.floor(10500/n),ws=g.head.map((_,i)=>i===n-1?10500-base*(n-1):base);
+  let x=`<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:bidiVisual/><w:tblLayout w:type="fixed"/><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+  x+=`<w:tr><w:trPr><w:tblHeader/></w:trPr>${g.head.map((hd,j)=>TC([hd],ws[j],{b:true,c:'FFFFFF',sh:'1F4E79'})).join('')}</w:tr>`;
+  g.rows.forEach((r,i)=>{let cells='';
+   for(let j=0;j<n;j++){
+    if(g.skip[i][j]){cells+=TC([],ws[j],{vm:'c'});continue}
+    const o={};if(g.span[i][j]>1)o.vm='r';
+    const c=r[j],lines=c&&c.lines?c.lines:[String(c==null?'':c)];
+    cells+=TC(lines,ws[j],o)}
+   x+=`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells}</w:tr>`});
+  return x+'</w:tbl>'};
+ let bx=P(R(title,{b:true,sz:32}));
+ groups.forEach((g,gi)=>{
+  if(g.key)bx+=P(R(g.key,{b:true,sz:28}),gi>0?'<w:pageBreakBefore/>':'');
+  else if(gi>0)bx+=P('','<w:pageBreakBefore/>');
+  bx+=TBL(g)});
+ const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+ const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W}"><w:body>${bx}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="680" w:right="680" w:bottom="680" w:left="680" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+ const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+ const drels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`;
+ return zipStore([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rels},{name:'word/_rels/document.xml.rels',data:drels},{name:'word/document.xml',data:doc},{name:'word/styles.xml',data:styles}])}
 const fd=d=>d.split('-').reverse().join('/');
 function reportTitle(a,b,sh){const sp=sh?(/^الوردية\s/.test(sh)?sh:'الوردية '+sh):'الورديات';
  if(a&&a===b)return `تقرير ${sp} ليوم ${dayName(a)} الموافق ${fd(a)}`;
  return `تقرير ${sp}`+(a||b?` من ${a?fd(a):'...'} إلى ${b?fd(b):'...'}`:'')}
 const safeName=t=>t.replace(/[\\/:*?"<>|]+/g,'-');
+const PRINTCSS='body{font-family:Arial,Tahoma;direction:rtl;margin:0}h2,h3{text-align:center}table{border-collapse:collapse;width:100%;margin:auto;font-size:14px}td,th{border:1px solid #000;padding:5px;text-align:center;vertical-align:middle}thead{display:table-header-group}.mpg+.mpg{break-before:page;page-break-before:always}h3{break-after:avoid;page-break-after:avoid}tr,td,th{break-inside:avoid;page-break-inside:avoid}@page{margin:12mm}';
+function printReport(title,body){
+ const nm=safeName(title);
+ try{
+  const fr=document.createElement('iframe');
+  fr.style.cssText='position:fixed;left:-10000px;top:0;width:780px;height:600px;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  const d=fr.contentDocument;d.open();d.write(`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>${esc(nm)}</title><style>${PRINTCSS}</style></head><body><h2>${esc(title)}</h2>${body}</body></html>`);d.close();
+  fr.contentWindow.addEventListener('afterprint',()=>setTimeout(()=>fr.remove(),300));
+  setTimeout(()=>fr.parentNode&&fr.remove(),120000);
+  setTimeout(()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){fr.remove();document.title=nm;window.print()}},80)
+ }catch(e){document.title=nm;window.print()}}
 function showPreview(title,body){
  let ov=document.getElementById('prev');if(ov)ov.remove();
  const oldT=document.title;
@@ -366,7 +434,7 @@ function showPreview(title,body){
  document.body.appendChild(ov);
  const close=()=>{ov.remove();document.title=oldT};
  $('#pclose').onclick=close;
- $('#pprint').onclick=()=>{document.title=safeName(title);window.print()};
+ $('#pprint').onclick=()=>printReport(title,body);
  window.addEventListener('afterprint',()=>{document.title=oldT},{once:true});
  ov.scrollTop=0}
 async function report(kind){
@@ -387,19 +455,23 @@ async function report(kind){
 
  const groups=new Map();
  for(const r of recs){const key=L?r.machine:[g1,g2].filter(Boolean).map(k=>gval(r,k)).join('  -  ');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}
- let body='',firstG=true;
+ const title=reportTitle(a,b,sh),nm=safeName(title);
+ let body='';const dg=[];
  for(const [key,rs] of groups){
   const tcols=L?cols.filter(c=>rs.some(r=>c.fs.some(f=>{const v=(r.values||{})[f.id];return v!==undefined&&v!==null&&String(v).trim()!==''}))):cols;
-  const ths=['التاريخ','اليوم','الوردية','الماكينة'].filter((_,i)=>keep[i]).concat(tcols.map(c=>c.h)).map(h=>`<th style="background:#1f4e79;color:#fff">${esc(h)}</th>`).join('');
-  const rows=rs.map(r=>[{html:`<span dir="ltr" style="white-space:nowrap;display:inline-block">${esc(r.date)}</span>`},dayName(r.date),r.shift,r.machine].filter((_,i)=>keep[i]).concat(tcols.map(c=>c.stack?{html:c.fs.map(f=>{const v=(r.values||{})[f.id];return (v!==undefined&&v!==''&&v!==null)?esc(f.name)+': '+esc(fmtV(f,v)):''}).filter(Boolean).join('<br>')}:fmtV(c.fs[0],(r.values||{})[c.fs[0].id]))));
-  const tbl=`<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><thead><tr>${ths}</tr></thead><tbody>${tbody(rows,mg,NK,tcols.map(c=>L&&c.fs.every(f=>f.merge)))}</tbody></table>`;
-  body+=L?`${!firstG&&kind==='doc'?'<br clear="all" style="page-break-before:always">':''}<div class="mpg">${key?`<h3>${esc(key)}</h3>`:''}${tbl}</div>`:`${key?`<h3>${esc(key)}</h3>`:''}${tbl}<br>`;firstG=false}
-  const title=reportTitle(a,b,sh);
- const wcss=kind==='doc'?'table{border-collapse:collapse;margin:auto}td,th{text-align:center;vertical-align:middle}':'';
- const html=`<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,Tahoma;direction:rtl}h2,h3{text-align:center}${wcss}</style></head><body><h2>${esc(title)}</h2>${body}</body></html>`;
- const nm=safeName(title);
- if(kind==='xls')download(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),nm+'.xls');
- else if(kind==='doc')download(new Blob(['\ufeff'+html],{type:'application/msword'}),nm+'.doc');
+  const headArr=['التاريخ','اليوم','الوردية','الماكينة'].filter((_,i)=>keep[i]).concat(tcols.map(c=>c.h));
+  const rows=rs.map(r=>[{html:`<span dir="ltr" style="white-space:nowrap;display:inline-block">${esc(r.date)}</span>`,lines:[r.date]},dayName(r.date),r.shift,r.machine].filter((_,i)=>keep[i]).concat(tcols.map(c=>{
+   if(c.stack){const ls=c.fs.map(f=>{const v=(r.values||{})[f.id];return (v!==undefined&&v!==''&&v!==null)?f.name+': '+fmtV(f,v):''}).filter(Boolean);return {html:ls.map(esc).join('<br>'),lines:ls}}
+   return fmtV(c.fs[0],(r.values||{})[c.fs[0].id])})));
+  if(kind==='doc'){
+   const{span,skip}=mergeSpans(rows,mg,NK,tcols.map(c=>c.fs.every(f=>f.merge)));
+   dg.push({key,head:headArr,rows,span,skip})
+  }else{
+   const ths=headArr.map(h=>`<th style="background:#1f4e79;color:#fff">${esc(h)}</th>`).join('');
+   const tbl=`<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><thead><tr>${ths}</tr></thead><tbody>${tbody(rows,mg,NK,tcols.map(c=>L&&c.fs.every(f=>f.merge)))}</tbody></table>`;
+   body+=L?`<div class="mpg">${key?`<h3>${esc(key)}</h3>`:''}${tbl}</div>`:`${key?`<h3>${esc(key)}</h3>`:''}${tbl}<br>`}}
+ if(kind==='doc')download(new Blob([buildDocx(title,dg)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),nm+'.docx');
+ else if(kind==='xls'){const html=`<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,Tahoma;direction:rtl}h2,h3{text-align:center}</style></head><body><h2>${esc(title)}</h2>${body}</body></html>`;download(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),nm+'.xls')}
  else showPreview(title,body)
 }
 // ---------- boot ----------
