@@ -286,7 +286,7 @@ function renderData(m){
  <div><label>الماكينة</label><select id="rm"><option value="">الكل</option>${machines.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div></div>
  <div class="row"><div><label>تقسيم أول (جدول لكل...)</label><select id="g1">${gopts('machine')}</select></div>
  <div><label>تقسيم تاني (اختياري)</label><select id="g2">${gopts('')}</select></div></div>
- <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mg" checked style="width:auto"> دمج الخلايا المتشابهة رأسياً في PDF فقط (التاريخ، اليوم، الوردية)</label>
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mg" checked style="width:auto"> دمج الخلايا المتشابهة رأسياً في PDF وWord (التاريخ، اليوم، الوردية)</label>
  <p class="small">مسح التاريخ = كل الفترات.</p>
  <button class="b" id="rx">Excel</button><button class="b" id="rw">Word</button><button class="b" id="rp">PDF</button></div>
  <div class="card"><b>اسم المسجل / الجهاز</b><p class="small">بيظهر على السجلات اللي بتسجلها، عشان اللي يستورد ملفك يعرف جاي من مين.</p><input id="dn" value="${esc(devname)}" placeholder="مثلاً: أحمد - وردية صباحية"><button class="b g" id="dnb">حفظ الاسم</button></div>
@@ -370,31 +370,33 @@ function showPreview(title,body){
  window.addEventListener('afterprint',()=>{document.title=oldT},{once:true});
  ov.scrollTop=0}
 async function report(kind){
- const a=$('#rf').value,b=$('#rt').value,sh=$('#rs').value,mc=$('#rm').value,g1=$('#g1').value,g2=$('#g2').value,mg=$('#mg').checked&&kind==='pdf';
+ const L=kind==='pdf'||kind==='doc';
+ const a=$('#rf').value,b=$('#rt').value,sh=$('#rs').value,mc=$('#rm').value,g1=$('#g1').value,g2=$('#g2').value,mg=$('#mg').checked&&L;
  const recs=(await allRecs()).filter(r=>!r.deleted&&(!a||r.date>=a)&&(!b||r.date<=b)&&(!sh||r.shift===sh)&&(!mc||r.machine===mc)).sort((x,y)=>{const mi=m=>{const i=machines.indexOf(m);return i<0?9999:i},ent=r=>parseInt(String(r.id).slice(0,8),36)||0;
-  const c1=kind==='pdf'?mi(x.machine)-mi(y.machine)||String(x.machine).localeCompare(String(y.machine)):0;
-  if(kind==='pdf')return c1||ent(x)-ent(y);return (x.date+'|'+x.shift).localeCompare(y.date+'|'+y.shift)||String(x.machine).localeCompare(String(y.machine))||ent(x)-ent(y)});
+  const c1=L?mi(x.machine)-mi(y.machine)||String(x.machine).localeCompare(String(y.machine)):0;
+  if(L)return c1||ent(x)-ent(y);return (x.date+'|'+x.shift).localeCompare(y.date+'|'+y.shift)||String(x.machine).localeCompare(String(y.machine))||ent(x)-ent(y)});
  if(!recs.length){toast('لا توجد سجلات بالاختيارات دي');return}
- const dropD=kind==='pdf'&&!!a&&a===b&&!!sh,dropS=dropD;
- const keep=[!dropD,!dropD,!dropS,kind!=='pdf'];const NK=keep.filter(Boolean).length;
+ const dropD=L&&!!a&&a===b&&!!sh,dropS=dropD;
+ const keep=[!dropD,!dropD,!dropS,!L];const NK=keep.filter(Boolean).length;
  const fmtV=(f,v)=>(v!==undefined&&v!==''&&f.type==='percent')?v+'%':(v||'');
  const cols=[],seenS=new Set();
  const fl=[...fields.filter(f=>f.fixed),...fields.filter(f=>!f.fixed)];
- for(const f of fl){const sc=kind==='pdf'?(f.section||'').trim():'';
+ for(const f of fl){const sc=L?(f.section||'').trim():'';
   if(!sc)cols.push({h:f.name,fs:[f],stack:false});
   else if(!seenS.has(sc)){seenS.add(sc);cols.push({h:sc,fs:fields.filter(x=>(x.section||'').trim()===sc),stack:true})}}
 
  const groups=new Map();
- for(const r of recs){const key=kind==='pdf'?r.machine:[g1,g2].filter(Boolean).map(k=>gval(r,k)).join('  -  ');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}
- let body='';
+ for(const r of recs){const key=L?r.machine:[g1,g2].filter(Boolean).map(k=>gval(r,k)).join('  -  ');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r)}
+ let body='',firstG=true;
  for(const [key,rs] of groups){
-  const tcols=kind==='pdf'?cols.filter(c=>rs.some(r=>c.fs.some(f=>{const v=(r.values||{})[f.id];return v!==undefined&&v!==null&&String(v).trim()!==''}))):cols;
+  const tcols=L?cols.filter(c=>rs.some(r=>c.fs.some(f=>{const v=(r.values||{})[f.id];return v!==undefined&&v!==null&&String(v).trim()!==''}))):cols;
   const ths=['التاريخ','اليوم','الوردية','الماكينة'].filter((_,i)=>keep[i]).concat(tcols.map(c=>c.h)).map(h=>`<th style="background:#1f4e79;color:#fff">${esc(h)}</th>`).join('');
   const rows=rs.map(r=>[{html:`<span dir="ltr" style="white-space:nowrap;display:inline-block">${esc(r.date)}</span>`},dayName(r.date),r.shift,r.machine].filter((_,i)=>keep[i]).concat(tcols.map(c=>c.stack?{html:c.fs.map(f=>{const v=(r.values||{})[f.id];return (v!==undefined&&v!==''&&v!==null)?esc(f.name)+': '+esc(fmtV(f,v)):''}).filter(Boolean).join('<br>')}:fmtV(c.fs[0],(r.values||{})[c.fs[0].id]))));
-  const tbl=`<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><thead><tr>${ths}</tr></thead><tbody>${tbody(rows,mg,NK,tcols.map(c=>kind==='pdf'&&c.fs.every(f=>f.merge)))}</tbody></table>`;
-  body+=kind==='pdf'?`<div class="mpg">${key?`<h3>${esc(key)}</h3>`:''}${tbl}</div>`:`${key?`<h3>${esc(key)}</h3>`:''}${tbl}<br>`}
+  const tbl=`<table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><thead><tr>${ths}</tr></thead><tbody>${tbody(rows,mg,NK,tcols.map(c=>L&&c.fs.every(f=>f.merge)))}</tbody></table>`;
+  body+=L?`${!firstG&&kind==='doc'?'<br clear="all" style="page-break-before:always">':''}<div class="mpg">${key?`<h3>${esc(key)}</h3>`:''}${tbl}</div>`:`${key?`<h3>${esc(key)}</h3>`:''}${tbl}<br>`;firstG=false}
   const title=reportTitle(a,b,sh);
- const html=`<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,Tahoma;direction:rtl}h2,h3{text-align:center}</style></head><body><h2>${esc(title)}</h2>${body}</body></html>`;
+ const wcss=kind==='doc'?'table{border-collapse:collapse;margin:auto}td,th{text-align:center;vertical-align:middle}':'';
+ const html=`<html dir="rtl" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,Tahoma;direction:rtl}h2,h3{text-align:center}${wcss}</style></head><body><h2>${esc(title)}</h2>${body}</body></html>`;
  const nm=safeName(title);
  if(kind==='xls')download(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'}),nm+'.xls');
  else if(kind==='doc')download(new Blob(['\ufeff'+html],{type:'application/msword'}),nm+'.doc');
